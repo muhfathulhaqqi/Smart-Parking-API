@@ -1,0 +1,317 @@
+{
+  "info": {
+    "name": "Smart Parking API",
+    "description": "REST API untuk Parking Slot Monitoring dengan IoT Integration",
+    "version": "1.0.0"
+  },
+  "host": "localhost:3000",
+  "basePath": "/api/v1",
+  "schemes": ["http"],
+  "consumes": ["application/json"],
+  "produces": ["application/json"],
+  "paths": {
+    "/slots": {
+      "get": {
+        "summary": "Get all parking slots",
+        "description": "Retrieve list of all parking slots with optional filters",
+        "parameters": [
+          {
+            "name": "lotId",
+            "in": "query",
+            "type": "integer",
+            "description": "Filter by parking lot ID"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "string",
+            "enum": ["occupied", "free", "maintenance"],
+            "description": "Filter by slot status"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": { "type": "boolean" },
+                "data": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/ParkingSlot"
+                  }
+                },
+                "total": { "type": "integer" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/slots/{id}": {
+      "get": {
+        "summary": "Get single parking slot",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/ParkingSlot"
+            }
+          },
+          "404": {
+            "description": "Slot not found"
+          }
+        }
+      }
+    },
+    "/slots/{id}/update": {
+      "post": {
+        "summary": "Update slot status (from ESP32)",
+        "description": "Update parking slot status with sensor data from ESP32 device",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "integer"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": ["occupied", "free", "maintenance"],
+                  "required": true
+                },
+                "deviceId": {
+                  "type": "string",
+                  "example": "ESP32-001"
+                },
+                "batteryLevel": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Slot updated",
+            "schema": {
+              "$ref": "#/definitions/ParkingSlot"
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/stats/{lotId}": {
+      "get": {
+        "summary": "Get parking lot statistics",
+        "parameters": [
+          {
+            "name": "lotId",
+            "in": "path",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/Statistics"
+            }
+          }
+        }
+      }
+    },
+    "/devices/register": {
+      "post": {
+        "summary": "Register ESP32 device",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "deviceId": {
+                  "type": "string",
+                  "example": "ESP32-001",
+                  "required": true
+                },
+                "slotId": {
+                  "type": "integer",
+                  "required": true
+                },
+                "macAddress": {
+                  "type": "string",
+                  "example": "AA:BB:CC:DD:EE:FF"
+                },
+                "name": {
+                  "type": "string",
+                  "example": "Parking Slot A-001"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Device registered",
+            "schema": {
+              "$ref": "#/definitions/Device"
+            }
+          }
+        }
+      }
+    },
+    "/devices": {
+      "get": {
+        "summary": "Get all devices",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Device"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices/{deviceId}": {
+      "get": {
+        "summary": "Get single device",
+        "parameters": [
+          {
+            "name": "deviceId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/Device"
+            }
+          }
+        }
+      }
+    },
+    "/devices/{deviceId}/heartbeat": {
+      "post": {
+        "summary": "Send device heartbeat",
+        "parameters": [
+          {
+            "name": "deviceId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "batteryLevel": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Heartbeat received"
+          }
+        }
+      }
+    },
+    "/devices/status/offline": {
+      "get": {
+        "summary": "Get offline devices",
+        "description": "Get devices that haven't sent heartbeat for 5+ minutes",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Device"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "ParkingSlot": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "lot_id": { "type": "integer" },
+        "slot_number": { "type": "string", "example": "A-001" },
+        "level": { "type": "string", "enum": ["basement", "ground", "level_1", "level_2", "level_3"] },
+        "status": { "type": "string", "enum": ["occupied", "free", "maintenance"] },
+        "is_reserved": { "type": "boolean" },
+        "sensor_id": { "type": "string" },
+        "last_updated": { "type": "string", "format": "date-time" },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Device": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "device_id": { "type": "string", "example": "ESP32-001" },
+        "slot_id": { "type": "integer" },
+        "name": { "type": "string" },
+        "mac_address": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "battery_level": { "type": "integer" },
+        "last_heartbeat": { "type": "string", "format": "date-time" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Statistics": {
+      "type": "object",
+      "properties": {
+        "lot_id": { "type": "integer" },
+        "total_slots": { "type": "integer" },
+        "occupied": { "type": "integer" },
+        "free": { "type": "integer" },
+        "maintenance": { "type": "integer" },
+        "occupancy_rate": { "type": "number", "format": "double" }
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+# Build arguments
+ARG NODE_VERSION=18
+
+# Base image with dependencies
+FROM postgres:15-alpine as db-builder
+
+WORKDIR /docker-entrypoint-initdb.d
+COPY database/schema.sql ./init.sql
+
+# Node builder
+FROM node:${NODE_VERSION}-alpine as builder
+
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --only=production
+
+# Final image
+FROM node:${NODE_VERSION}-alpine
+
+WORKDIR /app
+
+# Copy from builder
+COPY --from=builder /app/node_modules ./node_modules
+COPY . .
+
+EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "require('http').get('http://localhost:3000/health', (r) => {if (r.statusCode !== 200) throw new Error(r.statusCode)})"
+
+CMD ["npm", "start"]
